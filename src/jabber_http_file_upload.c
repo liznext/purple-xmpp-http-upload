@@ -99,7 +99,7 @@ static void jabber_hfu_http_send_connect_cb(gpointer data, PurpleSslConnection *
 	char *c = g_hash_table_lookup(hfux->put_headers, "Cookie");
         char *e = g_hash_table_lookup(hfux->put_headers, "Expires");
 	if(a)
-	    auth = g_strdup_printf("Authorisation: %s\r\n", a);
+	    auth = g_strdup_printf("Authorization: %s\r\n", a);
 	if(c)
 	    cookie = g_strdup_printf("Cookie: %s\r\n", c);
 	if(e)
