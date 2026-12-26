@@ -23,11 +23,12 @@ jobs:
           tar -xjf pidgin-2.14.13.tar.bz2
           wget -q https://sourceforge.net
           unzip -q pidgin-2.14.13-win32-bin.zip
-          mkdir -p win32-dev && cd win32-dev
+          mkdir -p win32-dev/gtk_2_0-2.14 && cd win32-dev/gtk_2_0-2.14
+          wget -q https://umu.se
+          unzip -q gtk+-bundle_2.14.7-20090119_win32.zip
+          cd ..
           wget -q https://pidgin.im
-          wget -q https://pidgin.im
-          unzip -q gtk_2_0-2.14.7-1.zip
-          unzip -q libxml2-2.9.2_daa1.zip
+          tar -xzf libxml2-2.9.2_daa1.tar.gz
 
       - name: Build jabber_http_file_upload.dll
         run: |
