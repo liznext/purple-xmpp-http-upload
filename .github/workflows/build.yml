@@ -7,53 +7,46 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup MSYS2 MinGW32
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW32
-          update: true
-          install: >-
-            mingw-w64-i686-gcc
-            mingw-w64-i686-pkgconf
-            mingw-w64-i686-glib2
-            mingw-w64-i686-libxml2
-            mingw-w64-i686-gettext
-            mingw-w64-i686-zlib
-            make
-            wget
-            tar
-            p7zip
-
-      - name: Download Pidgin sources and Windows binaries
+      - name: Install MinGW32 cross-compiler
         run: |
-          mkdir -p build_deps
-          cd build_deps
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 wget unzip tar bzip2
+
+      - name: Download Pidgin sources and win32-dev
+        run: |
+          mkdir -p build_deps && cd build_deps
           wget -q https://sourceforge.net
           tar -xjf pidgin-2.14.13.tar.bz2
           wget -q https://sourceforge.net
-          7z x pidgin-2.14.13-win32-bin.zip -opidgin-win32 > /dev/null
+          unzip -q pidgin-2.14.13-win32-bin.zip
+          mkdir -p win32-dev && cd win32-dev
+          wget -q https://pidgin.im
+          wget -q https://pidgin.im
+          unzip -q gtk_2_0-2.14.7-1.zip
+          unzip -q libxml2-2.9.2_daa1.zip
 
       - name: Build jabber_http_file_upload.dll
         run: |
-          gcc -Wall -O2 -shared \
+          i686-w64-mingw32-gcc -Wall -O2 -shared \
             src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
             -o jabber_http_file_upload.dll \
             -I. -I./headers/jabber \
             -I./build_deps/pidgin-2.14.13 \
             -I./build_deps/pidgin-2.14.13/libpurple \
-            $(pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
+            -I./build_deps/win32-dev/gtk_2_0-2.14/include \
+            -I./build_deps/win32-dev/gtk_2_0-2.14/include/glib-2.0 \
+            -I./build_deps/win32-dev/gtk_2_0-2.14/lib/glib-2.0/include \
+            -I./build_deps/win32-dev/libxml2-2.9.2_daa1/include/libxml2 \
             -DENABLE_NLS \
             -L./build_deps/pidgin-2.14.13-win32-bin \
             -L./build_deps/pidgin-2.14.13-win32-bin/plugins \
-            $(pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
-            -ljabber -lpurple -lintl -lz -static-libgcc
+            -L./build_deps/win32-dev/gtk_2_0-2.14/lib \
+            -L./build_deps/win32-dev/libxml2-2.9.2_daa1/lib \
+            -ljabber -lpurple -lintl -lglib-2.0 -lgio-2.0 -lxml2 -lz -static-libgcc
 
       - name: Upload DLL
         uses: actions/upload-artifact@v4
