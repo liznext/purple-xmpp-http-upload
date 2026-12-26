@@ -12,9 +12,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MinGW32 Pidgin dependencies
+      - name: Install MinGW32 dependencies
         run: |
-          dnf install -y mingw32-gcc mingw32-pidgin mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-zlib make pkgconfig
+          dnf install -y mingw32-gcc mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-zlib mingw32-pkg-config unzip tar
+
+      - name: Unpack local Pidgin archives
+        run: |
+          mkdir -p build_deps
+          tar -xzf pidgin-2.14.14.tar.gz -C build_deps
+          cp build_deps/pidgin-2.14.14/config.h.mingw build_deps/pidgin-2.14.14/config.h || true
+          unzip -q pidgin-2.14.14-win32-bin.zip -d build_deps
 
       - name: Build jabber_http_file_upload.dll
         run: |
@@ -22,11 +29,14 @@ jobs:
             src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
             -o jabber_http_file_upload.dll \
             -I. -I./headers/jabber \
-            -I/usr/i686-w64-mingw32/sys-root/mingw/include/libpurple \
+            -I./build_deps/pidgin-2.14.14 \
+            -I./build_deps/pidgin-2.14.14/libpurple \
             $(mingw32-pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
             -DENABLE_NLS \
-            -L/usr/i686-w64-mingw32/sys-root/mingw/lib \
-            -L/usr/i686-w64-mingw32/sys-root/mingw/lib/purple-2 \
+            -L./build_deps \
+            -L./build_deps/plugins \
+            -L./build_deps/pidgin-2.14.14-win32-bin \
+            -L./build_deps/pidgin-2.14.14-win32-bin/plugins \
             $(mingw32-pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
             -ljabber -lpurple -lintl -lz -static-libgcc
 
