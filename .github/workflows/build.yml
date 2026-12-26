@@ -8,27 +8,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container: fedora:40
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MinGW32 cross-compiler
+      - name: Install MinGW32 Pidgin dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-i686 wget unzip tar bzip2
-
-      - name: Download Pidgin sources and win32-dev
-        run: |
-          mkdir -p build_deps && cd build_deps
-          wget -q https://sourceforge.net
-          tar -xjf pidgin-2.14.13.tar.bz2
-          wget -q https://sourceforge.net
-          unzip -q pidgin-2.14.13-win32-bin.zip
-          mkdir -p win32-dev/gtk_2_0-2.14 && cd win32-dev/gtk_2_0-2.14
-          wget -q https://umu.se
-          unzip -q gtk+-bundle_2.14.7-20090119_win32.zip
-          cd ..
-          wget -q https://pidgin.im
-          tar -xzf libxml2-2.9.2_daa1.tar.gz
+          dnf install -y mingw32-gcc mingw32-pidgin mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-zlib make pkgconfig
 
       - name: Build jabber_http_file_upload.dll
         run: |
@@ -36,18 +22,13 @@ jobs:
             src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
             -o jabber_http_file_upload.dll \
             -I. -I./headers/jabber \
-            -I./build_deps/pidgin-2.14.13 \
-            -I./build_deps/pidgin-2.14.13/libpurple \
-            -I./build_deps/win32-dev/gtk_2_0-2.14/include \
-            -I./build_deps/win32-dev/gtk_2_0-2.14/include/glib-2.0 \
-            -I./build_deps/win32-dev/gtk_2_0-2.14/lib/glib-2.0/include \
-            -I./build_deps/win32-dev/libxml2-2.9.2_daa1/include/libxml2 \
+            -I/usr/i686-w64-mingw32/sys-root/mingw/include/libpurple \
+            $(mingw32-pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
             -DENABLE_NLS \
-            -L./build_deps/pidgin-2.14.13-win32-bin \
-            -L./build_deps/pidgin-2.14.13-win32-bin/plugins \
-            -L./build_deps/win32-dev/gtk_2_0-2.14/lib \
-            -L./build_deps/win32-dev/libxml2-2.9.2_daa1/lib \
-            -ljabber -lpurple -lintl -lglib-2.0 -lgio-2.0 -lxml2 -lz -static-libgcc
+            -L/usr/i686-w64-mingw32/sys-root/mingw/lib \
+            -L/usr/i686-w64-mingw32/sys-root/mingw/lib/purple-2 \
+            $(mingw32-pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
+            -ljabber -lpurple -lintl -lz -static-libgcc
 
       - name: Upload DLL
         uses: actions/upload-artifact@v4
