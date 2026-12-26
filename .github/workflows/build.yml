@@ -25,6 +25,8 @@ jobs:
 
       - name: Build jabber_http_file_upload.dll
         run: |
+          PURPLE_DIR=$(dirname $(find build_deps -name "libpurple.dll" | head -n 1))
+          JABBER_DIR=$(dirname $(find build_deps -name "libjabber.dll" | head -n 1))
           i686-w64-mingw32-gcc -Wall -O2 -shared \
             src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
             -o jabber_http_file_upload.dll \
@@ -33,10 +35,7 @@ jobs:
             -I./build_deps/pidgin-2.14.14/libpurple \
             $(mingw32-pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
             -DENABLE_NLS \
-            -L./build_deps \
-            -L./build_deps/plugins \
-            -L./build_deps/pidgin-2.14.14-win32-bin \
-            -L./build_deps/pidgin-2.14.14-win32-bin/plugins \
+            -L"$PURPLE_DIR" -L"$JABBER_DIR" \
             $(mingw32-pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
             -ljabber -lpurple -lintl -lz -static-libgcc
 
