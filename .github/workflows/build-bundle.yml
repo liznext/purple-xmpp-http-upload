@@ -1,4 +1,4 @@
-name: Build Pidgin Plugin Clean
+name: Build Pidgin Plugin With Iconv
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
 
       - name: Install MinGW32 dependencies
         run: |
-          dnf install -y mingw32-gcc mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-zlib mingw32-pkg-config unzip tar
+          dnf install -y mingw32-gcc mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-win-iconv mingw32-zlib mingw32-pkg-config unzip tar
 
       - name: Unpack local Pidgin archives
         run: |
@@ -23,23 +23,29 @@ jobs:
           cp build_deps/pidgin-2.14.14/config.h.mingw build_deps/pidgin-2.14.14/config.h || true
           unzip -q pidgin-2.14.14-win32-bin.zip -d build_deps
 
-      - name: Build jabber_http_file_upload.dll
+      - name: Build jabber_http_file_upload.dll and copy intl + iconv
         run: |
           PURPLE_DIR=$(dirname $(find build_deps -name "libpurple.dll" | head -n 1))
           JABBER_DIR=$(dirname $(find build_deps -name "libjabber.dll" | head -n 1))
+          mkdir -p release_bundle
           i686-w64-mingw32-gcc -Wall -O2 -shared \
             src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
-            -o jabber_http_file_upload.dll \
+            -o release_bundle/jabber_http_file_upload.dll \
             -I. -I./headers/jabber \
             -I./build_deps/pidgin-2.14.14 \
             -I./build_deps/pidgin-2.14.14/libpurple \
             $(mingw32-pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
+            -DENABLE_NLS \
             -L"$PURPLE_DIR" -L"$JABBER_DIR" \
             $(mingw32-pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
-            -ljabber -lpurple -lz -static-libgcc
+            -ljabber -lpurple -lintl -lz -static-libgcc
 
-      - name: Upload DLL
+          cp /usr/i686-w64-mingw32/sys-root/mingw/bin/libintl-8.dll release_bundle/
+          cp /usr/i686-w64-mingw32/sys-root/mingw/bin/iconv.dll release_bundle/
+          ls -la release_bundle/
+
+      - name: Upload DLL bundle
         uses: actions/upload-artifact@v4
         with:
-          name: jabber_http_file_upload_clean
-          path: jabber_http_file_upload.dll
+          name: jabber_http_file_upload_full
+          path: release_bundle/*.dll
