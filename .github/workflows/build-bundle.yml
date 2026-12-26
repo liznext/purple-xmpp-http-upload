@@ -1,0 +1,57 @@
+name: Build Pidgin Plugin DLL
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: fedora:40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW32 dependencies
+        run: |
+          dnf install -y mingw32-gcc mingw32-glib2 mingw32-libxml2 mingw32-gettext mingw32-zlib mingw32-pkg-config unzip tar binutils
+
+      - name: Unpack local Pidgin archives
+        run: |
+          mkdir -p build_deps
+          tar -xzf pidgin-2.14.14.tar.gz -C build_deps
+          cp build_deps/pidgin-2.14.14/config.h.mingw build_deps/pidgin-2.14.14/config.h || true
+          unzip -q pidgin-2.14.14-win32-bin.zip -d build_deps
+
+      - name: Build jabber_http_file_upload.dll and collect dependencies
+        run: |
+          PURPLE_DIR=$(dirname $(find build_deps -name "libpurple.dll" | head -n 1))
+          JABBER_DIR=$(dirname $(find build_deps -name "libjabber.dll" | head -n 1))
+          mkdir -p release_bundle
+          i686-w64-mingw32-gcc -Wall -O2 -shared \
+            src/hfu_disco.c src/hfu_util.c src/jabber_http_file_upload.c \
+            -o release_bundle/jabber_http_file_upload.dll \
+            -I. -I./headers/jabber \
+            -I./build_deps/pidgin-2.14.14 \
+            -I./build_deps/pidgin-2.14.14/libpurple \
+            $(mingw32-pkg-config --cflags glib-2.0 gio-2.0 libxml-2.0) \
+            -DENABLE_NLS \
+            -L"$PURPLE_DIR" -L"$JABBER_DIR" \
+            $(mingw32-pkg-config --libs glib-2.0 gio-2.0 libxml-2.0) \
+            -ljabber -lpurple -lintl -lz -static-libgcc
+
+          echo "=== Требуемые DLL ==="
+          i686-w64-mingw32-objdump -p release_bundle/jabber_http_file_upload.dll | grep "DLL Name:"
+
+          for dll in $(i686-w64-mingw32-objdump -p release_bundle/jabber_http_file_upload.dll | awk '/DLL Name:/ {print $3}'); do
+            if [ -f "/usr/i686-w64-mingw32/sys-root/mingw/bin/$dll" ]; then
+              cp "/usr/i686-w64-mingw32/sys-root/mingw/bin/$dll" release_bundle/
+            fi
+          done
+          ls -la release_bundle/
+
+      - name: Upload DLL bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: jabber_http_file_upload_bundle
+          path: release_bundle/*.dll
